@@ -1,1 +1,234 @@
- 
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Center – 20 minispel</title>
+<style>
+:root{--bg:#0b1119;--panel:#151f2c;--panel2:#202d3d;--border:#304156;--text:#edf3fa;--muted:#91a2b7;--accent:#6c9cff;--green:#38d9a9;--red:#ff667d;--yellow:#ffc857}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Arial,sans-serif}
+header{background:#101925;border-bottom:1px solid var(--border);padding:18px}
+.header,main{max-width:1120px;margin:auto}.header{display:flex;justify-content:space-between;align-items:center;gap:12px}.logo{font-size:24px;font-weight:900}.logo span{color:var(--accent)}
+main{padding:22px 16px 55px}.muted,.small{color:var(--muted)}.small{font-size:12px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.stat,.card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px}.stat{padding:15px}.stat b{display:block;font-size:26px;margin-top:5px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.filters button,.secondary{background:var(--panel2);border:1px solid var(--border)}
+button{border:0;border-radius:9px;padding:11px 15px;background:var(--accent);color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}button:hover:not(:disabled){filter:brightness(1.12)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{padding:16px;cursor:pointer;transition:.15s}.card:hover{border-color:var(--accent);transform:translateY(-2px)}.emoji{font-size:29px}.card h3{margin:9px 0 5px;font-size:16px}.card p{font-size:12px;color:var(--muted);min-height:34px}.record{color:var(--green);font-size:12px}
+#game{display:none}.gamehead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 16px}.panel{padding:20px;text-align:center}.playarea{max-width:650px;margin:auto}.big{font-size:40px;font-weight:900;margin:15px}.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;align-items:center}.board{display:grid;gap:5px;justify-content:center;margin:18px auto}.cell{width:55px;height:55px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;display:grid;place-items:center;font-size:22px;font-weight:800;cursor:pointer;user-select:none}.cell.selected{outline:3px solid var(--accent)}.cell.good{background:#17664f}.cell.bad{background:#743a48}
+input{background:#0d1621;color:white;border:1px solid var(--border);border-radius:8px;padding:12px;max-width:100%;font-size:17px}
+.result{font-weight:800;margin:15px;min-height:24px}.bar{height:8px;background:#29384a;border-radius:8px;overflow:hidden;margin:12px}.bar>div{height:100%;background:var(--green);width:0}
+.tile{width:65px;height:65px;font-size:21px}.frog{width:58px;height:58px;font-size:27px}.colorbtn{width:105px;height:95px;border:3px solid transparent}.lit{filter:brightness(1.7);border-color:white}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px;border-bottom:1px solid var(--border)}
+@media(max-width:850px){.grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.cell{width:47px;height:47px}.tile{width:57px;height:57px}.header{align-items:flex-start}.logo{font-size:20px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="header"><div class="logo">🎮 GAME <span>CENTER</span></div><div style="text-align:right"><div class="small">TOTALPOÄNG</div><b id="headXP">0 XP</b></div></div></header>
+<main>
+<section id="home">
+<h1>Din spelhall</h1><p class="muted">20 minispel. Slå rekord, lös problem och samla XP.</p>
+<div class="stats">
+ <div class="stat"><span class="small">TOTALA POÄNG</span><b id="xp">0</b></div>
+ <div class="stat"><span class="small">SPELADE OMGÅNGAR</span><b id="rounds">0</b></div>
+ <div class="stat"><span class="small">PERSONLIGA REKORD</span><b id="recordCount">0/20</b></div>
+ <div class="stat"><span class="small">LÖSTA PUSSEL</span><b id="solved">0</b></div>
+</div>
+<h2>Välj ett spel</h2>
+<div class="filters" id="filters"></div><div class="grid" id="games"></div>
+<h2 style="margin-top:30px">🏆 Rekord och statistik</h2>
+<div class="panel" style="text-align:left;overflow:auto"><table><thead><tr><th>Spel</th><th>Rekord</th><th>XP</th><th>Omgångar</th></tr></thead><tbody id="records"></tbody></table></div>
+<p style="text-align:right;margin-top:15px"><button class="secondary" onclick="resetAll()">Nollställ all statistik</button></p>
+</section>
+<section id="game">
+<div class="gamehead"><div><div class="small" id="category"></div><h2 id="gameTitle" style="margin:3px 0"></h2></div><button class="secondary" onclick="home()">← Alla spel</button></div>
+<div class="panel"><div class="playarea" id="playarea"></div></div>
+</section>
+</main><footer>GAME CENTER · Sparar rekord lokalt i den här webbläsaren.</footer>
+<script>
+const defs=[
+["Reaktionstest","Reaktion","⚡","Tryck när rutan blir grön."],
+["Klickutmaningen","Snabbhet","👆","Samla klick på 10 sekunder."],
+["Minnestest","Minne","🧠","Upprepa färgsekvensen."],
+["Huvudräkning","Matematik","➗","Lös så många tal du hinner."],
+["Sifferminne","Minne","🔢","Memorera allt längre tal."],
+["Grodpusslet","Logik","🐸","Byt plats på grodorna på sju blad."],
+["Tornet i Hanoi","Logik","🗼","Flytta tornen med så få drag som möjligt."],
+["Sifferpusslet","Problemlösning","🔀","Sortera brickorna från 1 till 15."],
+["Lights Out","Logik","💡","Släck alla lampor."],
+["Mastermind","Deduktion","🎨","Knäck den hemliga färgkoden."],
+["Flodövergången","Problemlösning","🐺","Ta varg, get och kål över floden."],
+["Nonogram","Logik","▦","Avslöja mönstret med sifferledtrådar."],
+["Tändstickspusslet","Matematik","🔥","Flytta en sticka så att ekvationen stämmer."],
+["Rush Hour","Logik","🚗","Flytta bilarna så den röda bilen kommer ut."],
+["Sudoku 4×4","Matematik","🔢","Fyll i siffrorna 1–4."],
+["Tre i rad","Strategi","⭕","Spela tre i rad mot datorn."],
+["2048","Strategi","🔢","Slå ihop brickor till 2048."],
+["Kulspelsproblemet","Logik","⚪","Hoppa bort kulor och lämna en kvar."],
+["Bron och ficklampan","Problemlösning","🌉","Få alla över bron på kortast tid."],
+["Hitta skillnaderna","Observation","🔎","Hitta avvikande symboler i rutnätet."]
+];
+const cats=["Alla",...new Set(defs.map(x=>x[1]))];
+let db=JSON.parse(localStorage.getItem("gc20")||"null")||{xp:0,rounds:0,solved:0,records:{},counts:{}};
+let current=-1,timers=[],state={};
+const $=id=>document.getElementById(id);
+function persist(){localStorage.setItem("gc20",JSON.stringify(db));dashboard()}
+function dashboard(){
+ $("xp").textContent=db.xp.toLocaleString("sv-SE");$("headXP").textContent=db.xp.toLocaleString("sv-SE")+" XP";
+ $("rounds").textContent=db.rounds;$("recordCount").textContent=Object.keys(db.records).length+"/20";$("solved").textContent=db.solved;
+ $("records").innerHTML=defs.map((d,i)=>`<tr><td>${d[0]}</td><td>${db.records[i]??"–"}</td><td>${db.counts[i]?.xp||0}</td><td>${db.counts[i]?.n||0}</td></tr>`).join("");
+ document.querySelectorAll(".record").forEach((el)=>{let i=+el.dataset.i;el.textContent="Rekord: "+(db.records[i]??"–")});
+}
+function finish(score,xp,solved=true){
+ db.rounds++;db.xp+=Math.max(0,xp);db.counts[current]??={n:0,xp:0};db.counts[current].n++;db.counts[current].xp+=Math.max(0,xp);
+ if(db.records[current]===undefined||score>db.records[current])db.records[current]=score;
+ if(solved)db.solved++;persist();
+}
+function clearTimers(){timers.forEach(x=>{clearTimeout(x);clearInterval(x)});timers=[]}
+function later(fn,ms){let t=setTimeout(fn,ms);timers.push(t);return t}
+function every(fn,ms){let t=setInterval(fn,ms);timers.push(t);return t}
+function home(){clearTimers();$("game").style.display="none";$("home").style.display="block";current=-1;dashboard()}
+function start(i){
+ clearTimers();current=i;state={};$("home").style.display="none";$("game").style.display="block";
+ $("category").textContent=defs[i][1].toUpperCase();$("gameTitle").textContent=defs[i][2]+" "+defs[i][0];$("playarea").innerHTML="";
+ games[i]();
+}
+function say(t){$("result").textContent=t}
+function setupFilters(){
+ $("filters").innerHTML=cats.map(c=>`<button class="${c==="Alla"?"":"secondary"}" onclick="filter('${c}')">${c}</button>`).join("");
+}
+function filter(c){
+ $("games").innerHTML=defs.map((d,i)=>({d,i})).filter(x=>c==="Alla"||x.d[1]===c).map(({d,i})=>`<div class="card" onclick="start(${i})"><div class="emoji">${d[2]}</div><h3>${i+1}. ${d[0]}</h3><p>${d[3]}</p><div class="record" data-i="${i}">Rekord: ${db.records[i]??"–"}</div></div>`).join("");
+}
+function resetAll(){if(confirm("Radera alla poäng och rekord?")){db={xp:0,rounds:0,solved:0,records:{},counts:{}};persist();filter("Alla")}}
+const games=[
+// 0 reaction
+()=>{$("playarea").innerHTML=`<p class="muted">Tryck så fort rutan blir grön. Klick före grönt ger tjuvstart.</p><div id="react" class="cell" style="width:100%;height:210px;font-size:25px;background:#8b3547">Tryck på start</div><div class="result" id="result"></div><button id="go" onclick="reaction()">Starta test</button>`},
+// 1 click
+()=>{$("playarea").innerHTML=`<div class="big" id="time">10.0</div><div class="big" id="clicks">0</div><button id="tap" disabled style="font-size:25px;padding:35px 55px" onclick="state.n++;$('clicks').textContent=state.n">KLICKA!</button><div class="result" id="result"></div><button id="go" onclick="clickStart()">Starta</button>`},
+// 2 simon
+()=>{$("playarea").innerHTML=`<p id="status" class="muted">Se sekvensen och upprepa den.</p><div class="row" style="max-width:260px;margin:auto"><button class="colorbtn" style="background:#e74c5b" onclick="simon(0)"></button><button class="colorbtn" style="background:#37c98b" onclick="simon(1)"></button><button class="colorbtn" style="background:#438bf0" onclick="simon(2)"></button><button class="colorbtn" style="background:#e7b943" onclick="simon(3)"></button></div><div class="result" id="result"></div><button id="go" onclick="simonStart()">Starta</button>`},
+// 3 math
+()=>{$("playarea").innerHTML=`<div class="row"><b>Tid: <span id="time">30</span>s</b><b>Rätt: <span id="score">0</span></b></div><div class="big" id="question">?</div><div class="row" id="answers"></div><div class="result" id="result"></div><button id="go" onclick="mathStart()">Starta</button>`},
+// 4 number memory
+()=>{$("playarea").innerHTML=`<div class="big" id="level">Nivå 1</div><div class="big" id="digits">?</div><p id="status" class="muted">Memorera talet.</p><input id="entry" class="hidden" inputmode="numeric" placeholder="Skriv talet"><div class="result" id="result"></div><button id="submit" class="hidden" onclick="numberSubmit()">Kontrollera</button><button id="go" onclick="numberStart()">Starta</button>`},
+// 5 frogs
+()=>{$("playarea").innerHTML=`<p>Flytta varje groda åt sitt håll. Du får gå ett steg framåt till tomt blad eller hoppa över en groda till tomt blad.</p><div class="row" id="frogboard"></div><p class="muted" id="moves">Drag: 0</p><div class="result" id="result"></div><button id="go" onclick="frogStart()">Nytt spel</button>`;frogStart()},
+// 6 Hanoi
+()=>{$("playarea").innerHTML=`<p>Flytta alla ringar till pinne 3. Större ring får aldrig ligga på mindre.</p><div class="row" id="hanoi"></div><p id="moves" class="muted"></p><div class="result" id="result"></div><button onclick="hanoiStart()">Starta om</button>`;hanoiStart()},
+// 7 sliding 4x4
+()=>{$("playarea").innerHTML=`<p>Tryck på en bricka intill den tomma rutan. Sortera 1–15.</p><div class="board" id="slide" style="grid-template-columns:repeat(4,55px)"></div><p id="moves" class="muted"></p><div class="result" id="result"></div><button onclick="slideStart()">Blanda igen</button>`;slideStart()},
+// 8 lights out
+()=>{$("playarea").innerHTML=`<p>Släck alla lampor. Ett tryck växlar rutan och dess grannar.</p><div class="board" id="lights" style="grid-template-columns:repeat(5,48px)"></div><p id="moves" class="muted"></p><div class="result" id="result"></div><button onclick="lightsStart()">Ny spelplan</button>`;lightsStart()},
+// 9 mastermind
+()=>{$("playarea").innerHTML=`<p>Knäck den fyrfärgade koden på högst 8 försök. Färger kan upprepas. ● rätt färg och plats, ◐ rätt färg fel plats.</p><div id="guess"></div><div class="row"><select id="c1"></select><select id="c2"></select><select id="c3"></select><select id="c4"></select><button onclick="masterGuess()">Gissa</button></div><div class="result" id="result"></div><button onclick="masterStart()">Nytt spel</button>`;masterStart()},
+// 10 river
+()=>{$("playarea").innerHTML=`<p>Ta varg, get och kål över floden. Båten tar dig och en sak. Vargen äter geten, geten äter kålen om de lämnas ensamma.</p><div class="row"><div class="panel" id="leftbank">🚶 🐺 🐐 🥬</div><div class="panel" id="rightbank">🌊</div></div><p id="boat" class="muted">Du är på vänster strand.</p><div class="row" id="riverbuttons"></div><div class="result" id="result"></div><button onclick="riverStart()">Starta om</button>`;riverStart()},
+// 11 nonogram 5x5
+()=>{$("playarea").innerHTML=`<p>Fyll rutorna så att radernas och kolumnernas ledtrådar stämmer. Tryck för att växla fylld/tom.</p><div id="nonoClues"></div><div class="result" id="result"></div><button onclick="nonoStart()">Nytt pussel</button>`;nonoStart()},
+// 12 matchstick
+()=>{$("playarea").innerHTML=`<p>Flytta en siffra/tändsticka så att ekvationen blir korrekt. Välj den korrekta lösningen bland alternativen.</p><div class="big">6 + 4 = 4</div><p>Vilket tal ska ändras för att få en korrekt ekvation genom att flytta en sticka?</p><div class="row"><button onclick="matchAnswer(0)">5 + 4 = 9</button><button onclick="matchAnswer(1)">6 + 4 = 10</button><button onclick="matchAnswer(2)">8 − 4 = 4</button></div><div class="result" id="result"></div>`},
+// 13 rush hour
+()=>{$("playarea").innerHTML=`<p>Flytta fordon längs sin riktning. Frigör vägen för den röda bilen till höger. Tryck på ett fordon och använd pilarna.</p><div id="rush"></div><div class="row"><button onclick="rushMove(-1)">←</button><button onclick="rushMove(1)">→</button><button onclick="rushMove(-2)">↑</button><button onclick="rushMove(2)">↓</button></div><div class="result" id="result"></div><button onclick="rushStart()">Nytt spel</button>`;rushStart()},
+// 14 sudoku 4x4
+()=>{$("playarea").innerHTML=`<p>Varje rad, kolumn och 2×2-block ska innehålla 1–4.</p><div class="board" id="sudoku" style="grid-template-columns:repeat(4,55px)"></div><div class="row" id="nums"></div><div class="result" id="result"></div><button onclick="sudokuStart()">Nytt sudoku</button>`;sudokuStart()},
+// 15 tic tac toe
+()=>{$("playarea").innerHTML=`<p>Du är X. Datorn är O.</p><div class="board" id="ttt" style="grid-template-columns:repeat(3,75px)"></div><div class="result" id="result"></div><button onclick="tttStart()">Spela igen</button>`;tttStart()},
+// 16 2048
+()=>{$("playarea").innerHTML=`<p>Använd piltangenterna eller knapparna. Slå ihop lika tal.</p><div class="board" id="b2048" style="grid-template-columns:repeat(4,65px)"></div><div class="row"><button onclick="move2048('up')">↑</button><button onclick="move2048('left')">←</button><button onclick="move2048('down')">↓</button><button onclick="move2048('right')">→</button></div><div class="result" id="result"></div><button onclick="game2048Start()">Nytt spel</button>`;game2048Start()},
+// 17 peg solitaire
+()=>{$("playarea").innerHTML=`<p>Hoppa över en kula till ett tomt hål för att ta bort kulan du hoppade över. Målet är en kula kvar.</p><div class="board" id="pegs" style="grid-template-columns:repeat(7,38px)"></div><div class="result" id="result"></div><button onclick="pegStart()">Nytt spel</button>`;pegStart()},
+// 18 bridge
+()=>{$("playarea").innerHTML=`<p>Fyra personer ska över bron på 1, 2, 5 och 10 minuter. Max två åt gången och ficklampan måste följa med. Målet är 17 minuter.</p><div class="row"><div class="panel">Start: <span id="bridgeLeft"></span></div><div class="panel">Mål: <span id="bridgeRight"></span></div></div><p>Tid: <b id="bridgeTime">0</b> min · Ficklampa: <b id="torch">Start</b></p><div class="row" id="bridgeButtons"></div><div class="result" id="result"></div><button onclick="bridgeStart()">Starta om</button>`;bridgeStart()},
+// 19 spot differences
+()=>{$("playarea").innerHTML=`<p>Tryck på den symbol som bara förekommer en gång. Hitta 8 avvikare.</p><div class="board" id="spot" style="grid-template-columns:repeat(5,55px)"></div><div class="result" id="result"></div><button onclick="spotStart()">Ny omgång</button>`;spotStart()}
+];
+// --- games 0-4 ---
+function reaction(){let b=$("react");b.style.background="#a65c31";b.textContent="Vänta på grönt…";$("go").disabled=true;state.phase=1;later(()=>{if(state.phase!==1)return;state.phase=2;state.t=performance.now();b.style.background="#168c68";b.textContent="TRYCK NU!";},1200+Math.random()*3000);b.onclick=()=>{if(state.phase===1){state.phase=0;b.textContent="Tjuvstart!";b.style.background="#8b3547";$("go").disabled=false;say("För tidigt! Försök igen.");}else if(state.phase===2){let ms=Math.round(performance.now()-state.t);state.phase=0;b.onclick=null;b.textContent=ms+" ms";let pts=Math.max(1,Math.round((600-ms)/2));say(ms+" ms · +"+pts+" XP");finish(10000-ms,pts);$("go").disabled=false;}}}
+function clickStart(){state.n=0;let left=10;$("clicks").textContent=0;$("tap").disabled=false;$("go").disabled=true;$("time").textContent="10.0";every(()=>{left-=.1;$("time").textContent=Math.max(0,left).toFixed(1);if(left<=0){clearTimers();$("tap").disabled=true;$("go").disabled=false;let p=state.n*5;say(state.n+" klick · +"+p+" XP");finish(state.n,p)}},100)}
+function simonStart(){state.seq=[];state.pos=0;state.lock=true;$("go").disabled=true;simonNext()}
+function simonNext(){state.seq.push(Math.floor(Math.random()*4));$("status").textContent="Titta på sekvensen";let j=0;function flash(){if(j>=state.seq.length){state.lock=false;state.pos=0;$("status").textContent="Din tur!";return}let el=document.querySelectorAll(".colorbtn")[state.seq[j++]];el.classList.add("lit");later(()=>el.classList.remove("lit"),300);later(flash,550)}later(flash,400)}
+function simon(n){if(state.lock)return;let el=document.querySelectorAll(".colorbtn")[n];el.classList.add("lit");later(()=>el.classList.remove("lit"),150);if(state.seq[state.pos++]!==n){state.lock=true;let level=state.seq.length-1,p=level*20;say("Du klarade nivå "+level+" · +"+p+" XP");$("go").disabled=false;finish(level,p);return}if(state.pos===state.seq.length){state.lock=true;later(simonNext,650)}}
+function mathStart(){state.score=0;let left=30;$("score").textContent=0;$("go").disabled=true;mathQuestion();every(()=>{$("time").textContent=--left;if(left<=0){clearTimers();$("go").disabled=false;let p=state.score*15;say(state.score+" rätt · +"+p+" XP");finish(state.score,p)}},1000)}
+function mathQuestion(){let a=2+Math.floor(Math.random()*20),b=2+Math.floor(Math.random()*15),op=Math.floor(Math.random()*3);state.answer=op===0?a+b:op===1?a*b:Math.max(a,b)-Math.min(a,b);$("question").textContent=op===0?`${a} + ${b}`:op===1?`${a} × ${b}`:`${Math.max(a,b)} − ${Math.min(a,b)}`;let opts=[state.answer];while(opts.length<4){let v=Math.max(0,state.answer+Math.floor(Math.random()*13)-6);if(!opts.includes(v))opts.push(v)}opts.sort(()=>Math.random()-.5);$("answers").innerHTML=opts.map(v=>`<button onclick="mathAnswer(${v})">${v}</button>`).join("")}
+function mathAnswer(v){if(v===state.answer){state.score++;$("score").textContent=state.score}mathQuestion()}
+function numberStart(){state.level=1;$("go").disabled=true;numberShow()}
+function numberShow(){state.num=Array.from({length:state.level+2},()=>Math.floor(Math.random()*10)).join("");$("level").textContent="Nivå "+state.level;$("digits").textContent=state.num;$("entry").classList.add("hidden");$("submit").classList.add("hidden");$("status").textContent="Memorera talet";later(()=>{$("digits").textContent="••••••";$("entry").value="";$("entry").classList.remove("hidden");$("submit").classList.remove("hidden");$("entry").focus();},1000+state.num.length*300)}
+function numberSubmit(){if($("entry").value===state.num){state.level++;$("result").textContent="Rätt! Nästa nivå.";numberShow()}else{let n=state.level-1,p=n*25;$("digits").textContent=state.num;$("status").textContent="Fel svar";$("entry").classList.add("hidden");$("submit").classList.add("hidden");$("go").disabled=false;say("Du klarade nivå "+n+" · +"+p+" XP");finish(n,p)}}
+// --- frogs ---
+function frogStart(){state.a=["L","L","L","","R","R","R"];state.moves=0;state.sel=-1;frogDraw();$("result").textContent=""}
+function frogDraw(){$("frogboard").innerHTML=state.a.map((v,i)=>`<button class="frog ${state.sel===i?"selected":""}" style="background:${v==="L"?"#246c52":v==="R"?"#79552e":"var(--panel2)"}" onclick="frogTap(${i})">${v==="L"?"🐸":v==="R"?"🐸":"🍃"}</button>`).join("");$("moves").textContent="Drag: "+state.moves}
+function frogTap(i){if(state.sel<0){if(state.a[i])state.sel=i;frogDraw();return}let s=state.sel,d=i,dir=state.a[s]==="L"?1:-1,dist=d-s;if(!state.a[d]&&((dist===dir)||(dist===2*dir&&state.a[s+dir]&&state.a[s+dir]!==state.a[s]))){state.a[d]=state.a[s];state.a[s]="";state.moves++;state.sel=-1;frogDraw();if(state.a.join("")==="RRRLLL"){let p=Math.max(20,300-state.moves*5);say("Löst på "+state.moves+" drag · +"+p+" XP");finish(1000-state.moves,p)}}else{state.sel=state.a[i]?i:-1;frogDraw()}}
+
+// --- Hanoi ---
+function hanoiStart(){state.pegs=[[3,2,1],[],[]];state.moves=0;state.pick=-1;$("result").textContent="";hanoiDraw()}
+function hanoiDraw(){$("hanoi").innerHTML=state.pegs.map((p,i)=>`<div class="panel" style="width:30%;min-height:180px;cursor:pointer" onclick="hanoiTap(${i})"><b>Pinne ${i+1}</b><div style="height:120px;display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:4px">${p.map(n=>`<div style="height:23px;width:${35+n*22}px;background:${["","#477fc9","#38a987","#c18a42"][n]};border-radius:6px"></div>`).join("")}</div></div>`).join("");$("moves").textContent="Drag: "+state.moves}
+function hanoiTap(i){if(state.pick<0){if(state.pegs[i].length)state.pick=i}else{let a=state.pegs[state.pick],b=state.pegs[i],n=a[a.length-1];if(i!==state.pick&&(!b.length||b[b.length-1]>n)){b.push(a.pop());state.moves++}state.pick=-1;hanoiDraw();if(state.pegs[2].length===3){let p=Math.max(10,250-state.moves*8);say("Klart på "+state.moves+" drag · +"+p+" XP");finish(100-state.moves,p)}}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// --- sliding ---
+function slideStart(){state.a=[...Array(15)].map((_,i)=>i+1).concat(0);for(let k=0;k<120;k++){let z=state.a.indexOf(0),opts=[z-4,z+4,...(z%4?[z-1]:[]),...(z%4<3?[z+1]:[])].filter(x=>x>=0&&x<16&&Math.abs(x%4-z%4)+Math.abs(Math.floor(x/4)-Math.floor(z/4))===1);let j=opts[Math.floor(Math.random()*opts.length)];[state.a[z],state.a[j]]=[state.a[j],state.a[z]]}state.moves=0;slideDraw();$("result").textContent=""}
+function slideDraw(){$("slide").innerHTML=state.a.map((v,i)=>`<button class="cell tile" style="${v===0?"visibility:hidden":""}" onclick="slideTap(${i})">${v||""}</button>`).join("");$("moves").textContent="Drag: "+state.moves}
+function slideTap(i){let z=state.a.indexOf(0);if(Math.abs(i%4-z%4)+Math.abs(Math.floor(i/4)-Math.floor(z/4))!==1)return;[state.a[i],state.a[z]]=[state.a[z],state.a[i]];state.moves++;slideDraw();if(state.a.every((v,i)=>v===(i+1)%16)){let p=Math.max(20,400-state.moves*2);say("Löst på "+state.moves+" drag · +"+p+" XP");finish(1000-state.moves,p)}}
+// --- Lights out ---
+function lightsStart(){state.a=Array(25).fill(false);for(let k=0;k<12;k++)lightsToggle(Math.floor(Math.random()*25),false);state.moves=0;lightsDraw();$("result").textContent=""}
+function lightsToggle(i,draw=true){[i,i-5,i+5,...(i%5?[i-1]:[]),...(i%5<4?[i+1]:[])].filter(x=>x>=0&&x<25).forEach(x=>state.a[x]=!state.a[x]);if(draw)lightsDraw()}
+function lightsDraw(){$("lights").innerHTML=state.a.map((v,i)=>`<button class="cell" style="background:${v?"#d5a832":"#273343"}" onclick="lightsTap(${i})">${v?"💡":""}</button>`).join("");$("moves").textContent="Drag: "+state.moves}
+function lightsTap(i){lightsToggle(i,false);state.moves++;lightsDraw();if(state.a.every(x=>!x)){let p=Math.max(20,250-state.moves*3);say("Alla lampor släckta · +"+p+" XP");finish(1000-state.moves,p)}}
+// --- Mastermind ---
+const palette=["🔴","🔵","🟢","🟡","🟣","🟠"];
+function masterStart(){state.code=Array.from({length:4},()=>Math.floor(Math.random()*6));state.turn=0;$("guess").innerHTML="";$("result").textContent="";for(let n=1;n<=4;n++)$("c"+n).innerHTML=palette.map((c,i)=>`<option value="${i}">${c}</option>`).join("")}
+function masterGuess(){if(state.turn>=8)return;let g=[1,2,3,4].map(n=>+$("c"+n).value),exact=0,code=[...state.code],guess=[...g];for(let i=0;i<4;i++)if(g[i]===code[i]){exact++;code[i]=-1;guess[i]=-2}let near=0;for(let x of guess){let j=code.indexOf(x);if(j>=0){near++;code[j]=-1}}state.turn++;$("guess").innerHTML+=`<p>${state.turn}. ${g.map(x=>palette[x]).join(" ")}　·　● ${exact}　◐ ${near}</p>`;if(exact===4){let p=(9-state.turn)*30;say("Koden knäckt! +"+p+" XP");finish(9-state.turn,p)}else if(state.turn===8){say("Slut! Koden var "+state.code.map(x=>palette[x]).join(""));finish(0,0,false)}}
+// --- river crossing ---
+function riverStart(){state.side=[0,0,0];state.boat=0;state.moves=0;$("result").textContent="";riverDraw()}
+function riverDraw(){let names=["🐺","🐐","🥬"];[0,1].forEach(s=>$(s?"rightbank":"leftbank").textContent=(s?"Höger: ":"Vänster: ")+(state.boat===s?"🚣 ":"")+(state.side.map((v,i)=>v===s?names[i]:"").filter(Boolean).join(" ")||"tom"));$("boat").textContent="Båten är på "+(state.boat?"höger":"vänster")+" strand. Drag: "+state.moves;$("riverbuttons").innerHTML=names.map((n,i)=>`<button class="secondary" onclick="riverMove(${i})" ${state.side[i]!==state.boat?"disabled":""}>Ta ${n}</button>`).join("")+`<button onclick="riverMove(-1)">Åk ensam</button>`}
+function riverMove(i){let old=state.boat;state.boat=1-old;if(i>=0)state.side[i]=state.boat;state.moves++;let [w,g,c]=state.side;if((w===g&&state.boat!==w)||(g===c&&state.boat!==g)){riverDraw();say("Något blev uppätet! Försök igen.");later(()=>{riverStart()},900);return}riverDraw();if(state.side.every(x=>x===1)){let p=Math.max(20,200-state.moves*10);say("Alla över på "+state.moves+" drag · +"+p+" XP");finish(100-state.moves,p)}}
+// --- Nonogram ---
+const puzzle=[[1,1,1,0,0],[1,0,1,1,0],[1,1,1,1,1],[0,1,0,1,0],[0,1,1,1,0]];
+function runs(a){let r=[],n=0;a.forEach(v=>{if(v)n++;else if(n){r.push(n);n=0}});if(n)r.push(n);return r.join(" ")||"0"}
+function nonoStart(){state.a=Array.from({length:25},()=>0);state.moves=0;$("nonoClues").innerHTML=`<div style="display:grid;grid-template-columns:repeat(5,48px);gap:4px;justify-content:center;margin-bottom:5px"><div></div>${[0,1,2,3,4].map(c=>`<div class="small">${runs(puzzle.map(r=>r[c]))}</div>`).join("")}</div><div class="board" style="grid-template-columns:repeat(6,48px);gap:4px"><div></div>${[0,1,2,3,4].map(c=>`<div class="small">${runs(puzzle.map(r=>r[c]))}</div>`).join("")}${puzzle.map((r,y)=>`<div class="small">${runs(r)}</div>${r.map((v,x)=>`<button class="cell" id="n${y*5+x}" onclick="nonoTap(${y*5+x})"></button>`).join("")}`).join("")}</div>`;$("result").textContent=""}
+function nonoTap(i){state.a[i]=state.a[i]===1?0:1;$("n"+i).textContent=state.a[i]?"■":"";$("n"+i).style.background=state.a[i]?"#477fc9":"var(--panel2)";state.moves++;if(state.a.every((v,i)=>v===puzzle.flat()[i])){let p=Math.max(20,150-state.moves);say("Nonogram löst · +"+p+" XP");finish(100-state.moves,p)}}
+// --- matchstick ---
+function matchAnswer(n){if(n===1){say("Rätt! 6 + 4 = 10 · +50 XP");finish(1,50)}else say("Inte riktigt – prova igen.")}
+
+// --- Rush hour 6x6 compact board ---
+function rushStart(){state.cars=[{id:"R",x:0,y:2,len:2,h:1,red:1},{id:"A",x:0,y:0,len:2,h:1},{id:"B",x:4,y:1,len:2,h:0},{id:"C",x:1,y:4,len:2,h:1},{id:"D",x:2,y:0,len:2,h:0},{id:"E",x:3,y:3,len:2,h:0},{id:"F",x:0,y:5,len:3,h:1}];state.pick=0;state.moves=0;rushDraw();$("result").textContent=""}
+function rushDraw(){let a=Array(36).fill("");state.cars.forEach((c,i)=>{for(let k=0;k<c.len;k++)a[(c.y+(c.h?k:0))*6+c.x+(c.h?0:k)]=c.id});$("rush").innerHTML=`<div class="board" style="grid-template-columns:repeat(6,43px)">${a.map((v,i)=>`<button class="cell" style="width:43px;height:43px;font-size:14px;background:${v==="R"?"#b94b5b":v?"#47688b":"#202d3d"};outline:${state.cars[state.pick]?.id===v?"2px solid white":"none"}" onclick="rushSelect(${i})">${v}</button>`).join("")}</div><p class="muted">Markerat fordon: ${state.cars[state.pick].id} · Drag: ${state.moves}</p>`}
+function rushSelect(i){let c=state.cars.find(c=>i>=c.y*6+c.x&&i<(c.y+c.len*(c.h?1:0))*6+c.x+c.len*(c.h?0:1));if(c){state.pick=state.cars.indexOf(c);rushDraw()}}
+function rushMove(d){let c=state.cars[state.pick];if(!c)return;let dx=c.h?d:0,dy=c.h?0:d;if(Math.abs(d)===2){dx=0;dy=d/2;if(c.h)return}else{if(!c.h)return;dx=d}
+let nx=c.x+dx,ny=c.y+dy;if(nx<0||ny<0||nx+(c.h?c.len:1)>6||ny+(c.h?1:c.len)>6)return;
+for(let k=0;k<c.len;k++){let x=nx+(c.h?k:0),y=ny+(c.h?0:k);let hit=state.cars.some((o,j)=>j!==state.pick&&x>=o.x&&x<o.x+(o.h?o.len:1)&&y>=o.y&&y<o.y+(o.h?1:o.len));if(hit)return}
+c.x=nx;c.y=ny;state.moves++;rushDraw();if(c.id==="R"&&c.x===4){let p=Math.max(20,250-state.moves*5);say("Bilen fri! · +"+p+" XP");finish(100-state.moves,p)}}
+ // --- Sudoku 4x4 ---
+const sudokuPuzzle=[[1,0,0,4],[0,4,1,0],[0,1,4,0],[4,0,0,1]];
+const sudokuSolution=[[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]];
+function sudokuStart(){state.sel=0;state.a=sudokuPuzzle.flat();$("result").textContent="";sudokuDraw()}
+function sudokuDraw(){$("sudoku").innerHTML=state.a.map((v,i)=>`<button class="cell" style="border:${Math.floor(i/4)%2===0&&i%4%2===0?"2px solid #71849c":"1px solid var(--border)"};background:${sudokuPuzzle.flat()[i]?"#34465b":"var(--panel2)"}" onclick="state.sel=${i};sudokuDraw()">${v||"·"}</button>`).join("");$("nums").innerHTML=[1,2,3,4].map(n=>`<button onclick="sudokuPut(${n})">${n}</button>`).join("")}
+function sudokuPut(n){let i=state.sel;if(sudokuPuzzle.flat()[i])return;state.a[i]=n;sudokuDraw();if(state.a.every((v,i)=>v===sudokuSolution.flat()[i])){say("Sudoku löst! +100 XP");finish(1,100)}}
+ // --- tic tac toe ---
+function tttStart(){state.a=Array(9).fill("");state.done=false;tttDraw();$("result").textContent=""}
+function tttDraw(){$("ttt").innerHTML=state.a.map((v,i)=>`<button class="cell" style="width:75px;height:75px;font-size:30px" onclick="tttTap(${i})">${v}</button>`).join("")}
+function winner(a){for(let [x,y,z] of [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]])if(a[x]&&a[x]===a[y]&&a[y]===a[z])return a[x];return a.every(Boolean)?"draw":""}
+function tttTap(i){if(state.done||state.a[i])return;state.a[i]="X";let w=winner(state.a);if(w){tttEnd(w);return}let opts=state.a.map((v,i)=>v?null:i).filter(v=>v!==null);if(opts.length){let pick=opts[Math.floor(Math.random()*opts.length)];state.a[pick]="O"}w=winner(state.a);tttDraw();if(w)tttEnd(w)}
+function tttEnd(w){state.done=true;tttDraw();let p=w==="X"?30:w==="draw"?10:0;say(w==="X"?"Du vann! +30 XP":w==="draw"?"Oavgjort · +10 XP":"Datorn vann.");finish(w==="X"?1:0,p,w==="X")}
+ // --- 2048 ---
+function game2048Start(){state.a=Array(16).fill(0);state.score=0;add2048();add2048();draw2048();$("result").textContent=""}
+function add2048(){let e=state.a.map((v,i)=>v?null:i).filter(v=>v!==null);if(e.length)state.a[e[Math.floor(Math.random()*e.length)]]=Math.random()<.9?2:4}
+function draw2048(){$("b2048").innerHTML=state.a.map(v=>`<div class="cell" style="width:65px;height:65px;background:${v?"#496a91":"var(--panel2)"}">${v||""}</div>`).join("");$("result").textContent="Poäng: "+state.score}
+function move2048(dir){let old=state.a.join(",");for(let line=0;line<4;line++){let ids=Array.from({length:4},(_,k)=>dir==="left"?line*4+k:dir==="right"?line*4+3-k:dir==="up"?k*4+line:(3-k)*4+line);let vals=ids.map(i=>state.a[i]).filter(Boolean),out=[];for(let j=0;j<vals.length;j++){if(vals[j]===vals[j+1]){out.push(vals[j]*2);state.score+=vals[j]*2;j++}else out.push(vals[j])}while(out.length<4)out.push(0);ids.forEach((id,k)=>state.a[id]=out[k])}if(old!==state.a.join(","))add2048();draw2048();if(state.a.includes(2048)){say("Du nådde 2048! +300 XP");finish(2048,300)}else if(!state.a.some((v,i)=>!v||[1,2,3,5,6,7,9,10,11,13,14].some(j=>j===i&&state.a[i]===state.a[j+1]))){say("Inga drag kvar.");}}
+window.addEventListener("keydown",e=>{if(current!==16)return;let m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down"};if(m[e.key]){e.preventDefault();move2048(m[e.key])}});
+ // --- Peg solitaire cross ---
+function pegStart(){state.a=Array.from({length:49},(_,i)=>{let x=i%7,y=Math.floor(i/7);return ((x>=2&&x<=4)||(y>=2&&y<=4))&&!(x===3&&y===3)?1:-1});state.a[24]=0;state.sel=-1;state.moves=0;pegDraw();$("result").textContent=""}
+function pegDraw(){$("pegs").innerHTML=state.a.map((v,i)=>`<button class="cell" style="width:38px;height:38px;font-size:17px;background:${v===1?"#c9d3dc":v===0?"#28634f":"transparent"};color:#17212b" onclick="pegTap(${i})">${v===1?"●":v===0?"·":""}</button>`).join("")}
+function pegTap(i){if(state.sel<0){if(state.a[i]===1)state.sel=i;return}let s=state.sel,x=s%7,y=Math.floor(s/7),tx=i%7,ty=Math.floor(i/7);if(state.a[i]===0&&Math.abs(tx-x)+Math.abs(ty-y)===2){let mid=((x+tx)/2)+7*((y+ty)/2);if(state.a[mid]===1){state.a[s]=0;state.a[mid]=0;state.a[i]=1;state.moves++}}state.sel=-1;pegDraw();let left=state.a.filter(v=>v===1).length;if(left===1){say("En kula kvar! +200 XP");finish(1,200)}}
+ // --- Bridge and torch ---
+function bridgeStart(){state.left=[1,2,5,10];state.right=[];state.time=0;state.torch=0;$("result").textContent="";bridgeDraw()}
+function bridgeDraw(){$("bridgeLeft").textContent=state.left.join(", ")+" min";$("bridgeRight").textContent=state.right.join(", ")+" min";$("bridgeTime").textContent=state.time;$("torch").textContent=state.torch?"Mål":"Start";$("bridgeButtons").innerHTML=(state.torch?state.right:state.left).map(n=>`<button class="secondary" onclick="bridgePick(${n})">${n} min</button>`).join("")}
+function bridgePick(n){if(state.pick===undefined)state.pick=[];state.pick.push(n);if(state.pick.length===2||((state.torch?state.right:state.left).length===1)){let from=state.torch?state.right:state.left,to=state.torch?state.left:state.right;state.pick.forEach(x=>{from.splice(from.indexOf(x),1);to.push(x)});state.time+=Math.max(...state.pick);state.pick=[];state.torch=1-state.torch;bridgeDraw();if(state.right.length===4){let p=state.time<=17?200:Math.max(0,200-(state.time-17)*10);say("Alla över på "+state.time+" minuter · "+(state.time<=17?"Optimal lösning! ":"")+"+"+p+" XP");finish(1000-state.time,p)}}}
+ // --- Spot the difference ---
+function spotStart(){state.target=Math.floor(Math.random()*25);state.found=0;state.used=[];$("result").textContent="Hittade: 0/8";let icons=["🍎","🍏","🍎","🍎","🍎"];let a=Array.from({length:25},()=>Math.random()<.5?"🍎":"🍏");state.targets=Array.from({length:8},()=>Math.floor(Math.random()*25));state.targets=[...new Set(state.targets)];while(state.targets.length<8){let n=Math.floor(Math.random()*25);if(!state.targets.includes(n))state.targets.push(n)}$("spot").innerHTML=Array.from({length:25},(_,i)=>`<button class="cell" onclick="spotTap(${i})">${state.targets.includes(i)?"🍐":"🍎"}</button>`).join("")}
+function spotTap(i){if(state.used.includes(i))return;state.used.push(i);if(state.targets.includes(i)){state.found++;$("spot").children[i].classList.add("good")}else{$("spot").children[i].classList.add("bad")}say("Hittade: "+state.found+"/8");if(state.found===8){let p=100;say("Alla skillnader hittade! +"+p+" XP");finish(8,p)}}
+dashboard();setupFilters();filter("Alla");
+</script>
+</body></html>
